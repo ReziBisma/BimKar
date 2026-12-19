@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tiket;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TiketController extends Controller
 {
@@ -29,17 +30,23 @@ class TiketController extends Controller
      */
     public function store(Request $request)
     {
-        $validatedData = request()->validate([
+        $validatedData = $request->validate([
             'event_id' => 'required|exists:events,id',
-            'tipe' => 'required|string|max:255',
+            'tipe_tiket_id' => [
+                'required',
+                'exists:tipe_tikets,id',
+                // satu event tidak boleh punya dua tiket bertipe sama
+                Rule::unique('tikets', 'tipe_tiket_id')->where('event_id', $request->event_id),
+            ],
             'harga' => 'required|numeric|min:0',
             'stok' => 'required|integer|min:0',
+        ], [
+            'tipe_tiket_id.unique' => 'Event ini sudah memiliki tiket dengan tipe tersebut.',
         ]);
 
-        // Create the ticket
-        Tiket::create($validatedData);
+        $ticket = Tiket::create($validatedData);
 
-        return redirect()->route('admin.events.show', $validatedData['event_id'])->with('success', 'Ticket berhasil ditambahkan.');
+        return $this->redirectSetelahSimpan($request, $ticket, 'Ticket berhasil ditambahkan.');
     }
 
     /**
@@ -61,30 +68,51 @@ class TiketController extends Controller
     /**
      * Update the specified resource in storage.
      */
-   public function update(Request $request, string $id)
+    public function update(Request $request, string $id)
     {
         $ticket = Tiket::findOrFail($id);
 
         $validatedData = $request->validate([
-            'tipe' => 'required|string|max:255',
+            'tipe_tiket_id' => [
+                'required',
+                'exists:tipe_tikets,id',
+                Rule::unique('tikets', 'tipe_tiket_id')
+                    ->where('event_id', $ticket->event_id)
+                    ->ignore($ticket->id),
+            ],
             'harga' => 'required|numeric|min:0',
             'stok' => 'required|integer|min:0',
+        ], [
+            'tipe_tiket_id.unique' => 'Event ini sudah memiliki tiket dengan tipe tersebut.',
         ]);
 
         $ticket->update($validatedData);
 
-        return redirect()->route('admin.events.show', $ticket->event_id)->with('success', 'Ticket berhasil diperbarui.');
+        return $this->redirectSetelahSimpan($request, $ticket, 'Ticket berhasil diperbarui.');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
         $ticket = Tiket::findOrFail($id);
-        $eventId = $ticket->event_id;
         $ticket->delete();
 
-        return redirect()->route('admin.events.show', $eventId)->with('success', 'Ticket berhasil dihapus.');
+        return $this->redirectSetelahSimpan($request, $ticket, 'Ticket berhasil dihapus.');
+    }
+
+    /**
+     * Kembali ke halaman asal: halaman Kelola Tiket (tipe tiket) atau Detail Event.
+     */
+    private function redirectSetelahSimpan(Request $request, Tiket $ticket, string $pesan)
+    {
+        if ($request->input('from') === 'tipe-tiket') {
+            return redirect()->route('admin.tipe-tikets.show', $ticket->tipe_tiket_id)
+                ->with('success', $pesan);
+        }
+
+        return redirect()->route('admin.events.show', $ticket->event_id)
+            ->with('success', $pesan);
     }
 }

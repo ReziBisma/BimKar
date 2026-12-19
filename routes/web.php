@@ -7,6 +7,7 @@ use App\Http\Controllers\admin\EventController;
 use App\Models\Kategori;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\TiketController;
+use App\Http\Controllers\Admin\TipeTiketController;
 use App\Http\Controllers\Admin\HistoriesController;
 use App\Http\Controllers\User\HomeController;
 use App\Http\Controllers\Admin\EventController as AdminEventController;
@@ -37,6 +38,10 @@ Route::middleware('auth')->group(function () {
         // Event Management
         Route::resource('events', EventController::class);
         Route::resource('tickets', TiketController::class);
+
+        // Manajemen Tipe Tiket (CRUD + halaman kelola tiket per tipe)
+        Route::resource('tipe-tikets', TipeTiketController::class)
+            ->except(['create', 'edit']);
 
         Route::get('/histories', [HistoriesController::class, 'index'])->name('histories.index');
         Route::get('/histories/{id}', [HistoriesController::class, 'show'])->name('histories.show');
